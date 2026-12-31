@@ -32,7 +32,7 @@ public class OrderService {
 
     @Transactional(readOnly = true)
     public List<OrderResponse> list() {
-        return orders.findAll().stream().map(OrderResponse::from).toList();
+        return orders.findAllWithItems().stream().map(OrderResponse::from).toList();
     }
 
     private Optional<OrderResponse> find(String reference) {
