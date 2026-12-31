@@ -1,5 +1,6 @@
 package demo.orders;
 
+import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -15,7 +16,7 @@ public class OrderController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public OrderResponse place(@RequestBody OrderRequest request) {
+    public OrderResponse place(@Valid @RequestBody OrderRequest request) {
         return service.place(request);
     }
 

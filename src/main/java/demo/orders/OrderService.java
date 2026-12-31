@@ -18,9 +18,10 @@ public class OrderService {
     public OrderResponse place(OrderRequest request) {
         PurchaseOrder order = new PurchaseOrder(request.clientReference());
         for (OrderRequest.Item item : request.items()) {
-            Product product = products.findById(item.productId()).orElseThrow();
+            Product product = products.findById(item.productId())
+                    .orElseThrow(() -> new ProductNotFoundException(item.productId()));
             if (product.getStock() < item.quantity()) {
-                throw new IllegalStateException("Out of stock");
+                throw new OutOfStockException(item.productId());
             }
             product.setStock(product.getStock() - item.quantity());
             order.addItem(product, item.quantity());
