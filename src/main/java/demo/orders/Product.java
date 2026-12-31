@@ -20,5 +20,4 @@ public class Product {
     public String getName() { return name; }
     public BigDecimal getPrice() { return price; }
     public int getStock() { return stock; }
-    public void setStock(int stock) { this.stock = stock; }
 }

@@ -1,5 +1,6 @@
 package demo.orders;
 
+import java.util.Comparator;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,13 +18,16 @@ public class OrderService {
     @Transactional
     public OrderResponse place(OrderRequest request) {
         PurchaseOrder order = new PurchaseOrder(request.clientReference());
-        for (OrderRequest.Item item : request.items()) {
+        // Always lock products in the same order, so two orders cannot deadlock each other.
+        List<OrderRequest.Item> items = request.items().stream()
+                .sorted(Comparator.comparing(OrderRequest.Item::productId))
+                .toList();
+        for (OrderRequest.Item item : items) {
             Product product = products.findById(item.productId())
                     .orElseThrow(() -> new ProductNotFoundException(item.productId()));
-            if (product.getStock() < item.quantity()) {
+            if (products.reserve(item.productId(), item.quantity()) == 0) {
                 throw new OutOfStockException(item.productId());
             }
-            product.setStock(product.getStock() - item.quantity());
             order.addItem(product, item.quantity());
         }
         return OrderResponse.from(orders.save(order));
