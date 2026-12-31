@@ -1,40 +1,41 @@
 package demo.orders;
 
-import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class OrderService {
     private final OrderRepository orders;
-    private final ProductRepository products;
+    private final OrderCreator creator;
 
-    public OrderService(OrderRepository orders, ProductRepository products) {
+    public OrderService(OrderRepository orders, OrderCreator creator) {
         this.orders = orders;
-        this.products = products;
+        this.creator = creator;
     }
 
-    @Transactional
+    /** Safe to retry: the same clientReference always returns the same order. */
     public OrderResponse place(OrderRequest request) {
-        PurchaseOrder order = new PurchaseOrder(request.clientReference());
-        // Always lock products in the same order, so two orders cannot deadlock each other.
-        List<OrderRequest.Item> items = request.items().stream()
-                .sorted(Comparator.comparing(OrderRequest.Item::productId))
-                .toList();
-        for (OrderRequest.Item item : items) {
-            Product product = products.findById(item.productId())
-                    .orElseThrow(() -> new ProductNotFoundException(item.productId()));
-            if (products.reserve(item.productId(), item.quantity()) == 0) {
-                throw new OutOfStockException(item.productId());
-            }
-            order.addItem(product, item.quantity());
+        Optional<OrderResponse> existing = find(request.clientReference());
+        if (existing.isPresent()) {
+            return existing.get();
         }
-        return OrderResponse.from(orders.save(order));
+        try {
+            return creator.create(request);
+        } catch (DataIntegrityViolationException | OutOfStockException e) {
+            // A simultaneous retry may have won the race, possibly taking the last item.
+            return find(request.clientReference()).orElseThrow(() -> e);
+        }
     }
 
     @Transactional(readOnly = true)
     public List<OrderResponse> list() {
         return orders.findAll().stream().map(OrderResponse::from).toList();
+    }
+
+    private Optional<OrderResponse> find(String reference) {
+        return orders.findByReference(reference).map(OrderResponse::from);
     }
 }

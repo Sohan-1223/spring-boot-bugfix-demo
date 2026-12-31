@@ -11,7 +11,7 @@ public class PurchaseOrder {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "client_reference")
+    @Column(name = "client_reference", nullable = false, unique = true, length = 64)
     private String clientReference;
 
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL)
